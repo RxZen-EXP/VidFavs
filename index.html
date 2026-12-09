@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080b12">
+<meta name="color-scheme" content="dark">
+<title>VidFavs · mes favoris vidéo</title>
+
+<style>
+:root{
+  --bg:#080b12; --panel:#111829; --line:#1e2843;
+  --txt:#e9eefb; --mut:#8e9bb5;
+  --acc:#ff2d55; --acc2:#5b8cff; --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(900px 480px at 50% -180px,#1b2644 0%,rgba(8,11,18,0) 70%),
+    var(--bg);
+  color:var(--txt);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom));
+}
+h1{font-size:18px;margin:0;letter-spacing:.2px}
+p{margin:0}
+
+/* ---------- top bar ---------- */
+.top{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:rgba(8,11,18,.82);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--acc),#a3113a);
+  color:#fff;font-size:14px;box-shadow:0 6px 18px rgba(255,45,85,.35)
+}
+.brand h1{line-height:1.1}
+.brand p{font-size:11.5px;color:var(--mut)}
+.ver{
+  font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:#b9c6e0;background:#131c31;border:1px solid var(--line);
+  padding:7px 9px;border-radius:999px;white-space:nowrap
+}
+
+/* ---------- layout ---------- */
+.wrap{padding:14px 14px 0;max-width:1100px;margin:0 auto}
+
+.import{
+  background:linear-gradient(160deg,#121a2d,#0d1322);
+  border:1px solid var(--line);border-radius:var(--r);
+  padding:12px;margin-bottom:14px
+}
+.drop{
+  display:flex;flex-direction:column;gap:2px;
+  padding:16px;border-radius:12px;cursor:pointer;
+  border:1.5px dashed #2c3c62;background:rgba(91,140,255,.06);
+  transition:border-color .2s,background .2s
+}
+.drop:active{border-color:var(--acc2);background:rgba(91,140,255,.14)}
+.drop-t{font-weight:650;font-size:15px}
+.drop-s{font-size:12px;color:var(--mut)}
+.hint{font-size:12px;color:var(--mut);margin-top:10px}
+.paste{margin-top:10px}
+.paste summary{
+  cursor:pointer;font-size:13px;color:#a9b8d6;padding:8px 2px;
+  list-style:none;display:flex;align-items:center;gap:6px
+}
+.paste summary::-webkit-details-marker{display:none}
+.paste summary::before{content:"+";font-weight:700;color:var(--acc2)}
+.paste textarea{
+  width:100%;margin:4px 0 8px;resize:vertical;
+  background:#0a0f1b;color:var(--txt);
+  border:1px solid var(--line);border-radius:12px;padding:10px;
+  font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace
+}
+
+/* ---------- tools ---------- */
+.tools{margin-bottom:10px}
+#search{
+  width:100%;padding:12px 14px;border-radius:12px;
+  background:#0c1221;color:var(--txt);
+  border:1px solid var(--line);font-size:15px;outline:none
+}
+#search:focus{border-color:var(--acc2)}
+.chips{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;padding:9px 14px;border-radius:999px;cursor:pointer;
+  background:#0f1728;color:#becbe4;border:1px solid var(--line);
+  font-size:13px;font-weight:600;min-height:38px
+}
+.chip.is-on{background:linear-gradient(140deg,var(--acc),#b4143f);border-color:transparent;color:#fff}
+
+.count{font-size:12px;color:var(--mut);margin:4px 2px 10px}
+
+/* ---------- grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{
+  display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;
+  color:inherit;text-align:left;cursor:pointer;font:inherit
+}
+.thumb{
+  position:relative;display:block;width:100%;aspect-ratio:16/9;
+  border-radius:13px;overflow:hidden;
+  background:linear-gradient(135deg,#1c2740,#0e1526);
+  border:1px solid var(--line)
+}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .ph{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:800 20px/1 system-ui,sans-serif;color:#5f729a;letter-spacing:1px
+}
+.thumb .play{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:16px;color:#fff;opacity:0;transition:opacity .18s;
+  background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0))
+}
+.card:active .play{opacity:1}
+.thumb .badge{
+  position:absolute;left:7px;bottom:7px;max-width:calc(100% - 14px);
+  padding:3px 7px;border-radius:7px;font-size:10px;font-weight:700;
+  background:rgba(6,10,18,.78);color:#dbe4f7;border:1px solid rgba(255,255,255,.09);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.meta{display:flex;flex-direction:column;gap:2px;padding:0 2px}
+.name{
+  font-size:13px;font-weight:600;line-height:1.3;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+.folder{
+  font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.empty{color:var(--mut);text-align:center;padding:34px 12px;font-size:14px}
+
+.foot{display:flex;justify-content:center;padding:22px 0 8px}
+.link{background:none;border:0;color:#7d8cab;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:8px}
+
+/* ---------- buttons ---------- */
+.btn{
+  border:1px solid var(--line);border-radius:11px;cursor:pointer;
+  font:600 13.5px/1 system-ui,sans-serif;min-height:42px;padding:0 16px;
+  background:#16203a;color:#dbe4f7;transition:transform .12s,filter .2s
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{
+  background:linear-gradient(140deg,var(--acc),#b4143f);border-color:transparent;color:#fff;
+  box-shadow:0 8px 20px rgba(255,45,85,.3)
+}
+.btn.ghost{background:#141d31}
+.btn.wide{display:block;text-align:center;line-height:42px;text-decoration:none;margin-top:10px}
+.btn:disabled{opacity:.6;cursor:default}
+.icon{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:#141d31;border:1px solid var(--line);color:#cfd9ee;cursor:pointer;font-size:15px
+}
+
+/* ---------- OTA banner ---------- */
+.ota{
+  position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));
+  z-index:99999;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 14px;border-radius:16px;
+  background:linear-gradient(140deg,#1a2440,#0d1424);
+  border:1px solid #2b3d66;box-shadow:0 20px 46px rgba(0,0,0,.6);
+  transform:translateY(140%);opacity:0;
+  transition:transform .26s ease,opacity .26s ease
+}
+.ota.is-visible{transform:none;opacity:1}
+.ota-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 180px}
+.ota-text strong{font-size:13.5px;line-height:1.35}
+.ota-text strong span{color:#ff7a95}
+.ota-sub{font-size:11px;color:var(--mut)}
+.ota-btns{display:flex;gap:8px;flex:0 0 auto}
+
+/* ---------- player ---------- */
+.player{
+  position:fixed;inset:0;z-index:100000;
+  display:flex;align-items:center;justify-content:center;padding:12px;
+  background:rgba(3,5,10,.86);backdrop-filter:blur(6px)
+}
+.player-card{
+  width:100%;max-width:820px;background:#0c1220;
+  border:1px solid var(--line);border-radius:18px;padding:12px
+}
+.player-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.player-head span{font-size:13px;color:#c3cfe8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.player-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+@media(min-width:520px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
+  .thumb .play{opacity:.85}
+}
+</style>
+
+<script>
+"use strict";
+/* =====================================================================
+   VidFavs — une seule page HTML, faite pour Android.
+
+   APP_VERSION  : à incrémenter à chaque modification (v1.0.0 -> v1.0.1).
+   GITHUB_RAW_URL: URL brute du fichier sur GitHub. L'app compare sa
+                   version avec celle du dépôt et propose la mise à jour.
+   ===================================================================== */
+const APP_VERSION    = "v1.0.0";
+const GITHUB_RAW_URL = "https://raw.githubusercontent.com/RxZen-EXP/VidFavs/main/index.html";
+
+const STORE_ITEMS = "vidfavs_items";      // tes favoris importés
+const STORE_CACHE = "cached_app_html";    // prochaine version téléchargée
+const POLL_MS     = 5000;                 // vérification toutes les 5 s
+
+/* ------------------------------------------------------------------ */
+/*  Outils de version                                                  */
+/* ------------------------------------------------------------------ */
+function versionParts(v) {
+  return String(v == null ? "" : v).trim().replace(/^v/i, "")
+    .split(/[.+\-]/).map(function (p) { return parseInt(p, 10) || 0; });
+}
+function isNewer(a, b) {
+  const A = versionParts(a), B = versionParts(b);
+  const n = Math.max(A.length, B.length);
+  for (let i = 0; i < n; i++) {
+    const x = A[i] || 0, y = B[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
+function extractVersion(html) {
+  const m = String(html || "").match(/APP_VERSION\s*=\s*["']([^"']+)["']/);
+  return m ? m[1] : null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  1. Démarrage : on charge d'abord une version en cache si elle est  */
+/*     plus récente (aucune interface n'est encore dessinée).          */
+/* ------------------------------------------------------------------ */
+(function bootFromCache() {
+  var replaced = false;
+  try {
+    var cached = localStorage.getItem(STORE_CACHE);
+    if (cached) {
+      var cachedVersion = extractVersion(cached);
+      if (cachedVersion && isNewer(cachedVersion, APP_VERSION)) {
+        replaced = true;
+        document.open();
+        document.write(cached);
+        document.close();
+      }
+    }
+  } catch (e) { /* stockage bloqué ou écriture refusée : on continue */ }
+
+  if (!replaced) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", startApp, { once: true });
+    } else {
+      startApp();
+    }
+  }
+})();
+
+/* ------------------------------------------------------------------ */
+/*  2. Auto-update                                                     */
+/* ------------------------------------------------------------------ */
+var otaRemote = null;     // { version, html }
+var otaDismissed = null;  // version ignorée pendant cette session
+var otaBusy = false;
+var otaTimer = null;
+
+function showOtaBanner(version) {
+  var bar = document.getElementById("otaBanner");
+  if (!bar) return;
+  var label = document.getElementById("otaVersion");
+  if (label) label.textContent = version;
+  bar.hidden = false;
+  requestAnimationFrame(function () { bar.classList.add("is-visible"); });
+}
+
+function hideOtaBanner() {
+  var bar = document.getElementById("otaBanner");
+  if (!bar) return;
+  bar.classList.remove("is-visible");
+  setTimeout(function () { bar.hidden = true; }, 280);
+}
+
+function checkForUpdates() {
+  if (otaBusy || document.hidden) return;
+  var url = GITHUB_RAW_URL + (GITHUB_RAW_URL.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+  fetch(url, { cache: "no-store" })
+    .then(function (res) {
+      if (!res.ok) throw new Error("http " + res.status);
+      return res.text();
+    })
+    .then(function (html) {
+      if (!html || html.length < 200) return;
+      var remoteVersion = extractVersion(html);
+      if (!remoteVersion) return;
+      if (!isNewer(remoteVersion, APP_VERSION)) return;   // même version ou plus ancienne
+      if (otaDismissed === remoteVersion) return;         // "Plus tard" pour cette version
+      otaRemote = { version: remoteVersion, html: html };
+      showOtaBanner(remoteVersion);
+    })
+    .catch(function () { /* hors ligne : on ne fait rien */ });
+}
+
+function dismissUpdate() {
+  if (otaRemote) otaDismissed = otaRemote.version;
+  hideOtaBanner();
+}
+
+function installUpdate() {
+  if (otaBusy || !otaRemote) return;
+  otaBusy = true;
+
+  var btn = document.getElementById("otaInstall");
+  var later = document.getElementById("otaLater");
+  if (btn) { btn.disabled = true; btn.textContent = "Installation…"; }
+  if (later) later.disabled = true;
+
+  var html = otaRemote.html;
+  try {
+    localStorage.setItem(STORE_CACHE, html);
+  } catch (e) {
+    if (btn) { btn.textContent = "Réessayer"; btn.disabled = false; }
+    if (later) later.disabled = false;
+    otaBusy = false;
+    return;
+  }
+
+  setTimeout(function () {
+    try {
+      document.open();
+      document.write(html);
+      document.close();
+    } catch (e) {
+      try { location.reload(); } catch (e2) { /* ignore */ }
+    }
+  }, 140);
+}
+
+/* ------------------------------------------------------------------ */
+/*  3. Vidéos : aperçu depuis l'URL du favori                          */
+/* ------------------------------------------------------------------ */
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+}
+
+function videoInfo(url) {
+  var u;
+  try { u = new URL(url); } catch (e) { return null; }
+  var host = u.hostname.replace(/^www\./, "").replace(/^m\./, "");
+
+  /* --- YouTube --- */
+  var yt = null;
+  if (host === "youtu.be") {
+    yt = u.pathname.split("/")[1] || null;
+  } else if (/(^|\.)youtube(-nocookie)?\.com$/.test(host)) {
+    if (u.searchParams.get("v")) {
+      yt = u.searchParams.get("v");
+    } else {
+      var mYt = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{6,})/);
+      if (mYt) yt = mYt[1];
+    }
+  }
+  if (yt) {
+    return {
+      provider: "YouTube",
+      thumb: "https://i.ytimg.com/vi/" + yt + "/hqdefault.jpg",
+      embed: "https://www.youtube.com/embed/" + yt + "?autoplay=1&playsinline=1&rel=0"
+    };
+  }
+
+  /* --- Vimeo --- */
+  if (/(^|\.)vimeo\.com$/.test(host)) {
+    var mV = u.pathname.match(/(?:video\/)?(\d{5,})/);
+    if (mV) {
+      return {
+        provider: "Vimeo",
+        thumb: "https://vumbnail.com/" + mV[1] + ".jpg",
+        embed: "https://player.vimeo.com/video/" + mV[1]
+      };
+    }
+  }
+
+  /* --- Dailymotion --- */
+  if (/(^|\.)(dailymotion\.com|dai\.ly)$/.test(host)) {
+    var mD = u.pathname.match(/\/video\/([A-Za-z0-9]+)/) || u.pathname.match(/^\/([A-Za-z0-9]{6,})/);
+    if (mD) {
+      return {
+        provider: "Dailymotion",
+        thumb: "https://www.dailymotion.com/thumbnail/video/" + mD[1],
+        embed: "https://www.dailymotion.com/embed/video/" + mD[1]
+      };
+    }
+  }
+
+  /* --- Twitch --- */
+  if (/(^|\.)(twitch\.tv|clips\.twitch\.tv)$/.test(host)) {
+    return { provider: "Twitch", thumb: null, embed: null };
+  }
+
+  /* --- Fichier vidéo direct --- */
+  if (/\.(mp4|webm|ogv|ogg|mov|m4v|m3u8)(\?|#|$)/i.test(u.pathname + u.search)) {
+    return { provider: "Vidéo", thumb: null, embed: null, direct: true };
+  }
+
+  /* --- Autres sites vidéo connus --- */
+  if (/(^|\.)(tiktok\.com|streamable\.com|rumble\.com|bitchute\.com|odysee\.com)$/.test(host)) {
+    return { provider: "Vidéo", thumb: null, embed: null };
+  }
+  if (/(^|\.)(facebook\.com|instagram\.com)$/.test(host) && /\/(video|watch|reel|reels|tv)\b/.test(u.pathname)) {
+    return { provider: "Vidéo", thumb: null, embed: null };
+  }
+
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  4. Lecture du fichier de favoris Edge                              */
+/* ------------------------------------------------------------------ */
+function walkNode(node, folder, out) {
+  if (!node || typeof node !== "object") return;
+  if (node.type === "url" && node.url) {
+    out.push({ name: node.name || node.url, url: node.url, folder: folder || "" });
+    return;
+  }
+  if (Array.isArray(node.children)) {
+    var next = node.type === "folder" ? (node.name || folder) : folder;
+    for (var i = 0; i < node.children.length; i++) walkNode(node.children[i], next, out);
+  }
+}
+
+function parseBookmarksText(text) {
+  var t = String(text || "").trim();
+  if (!t) return [];
+  var out = [];
+
+  if (t.charAt(0) === "{" || t.charAt(0) === "[") {
+    var data;
+    try { data = JSON.parse(t); } catch (e) { return []; }
+    if (data && data.roots && typeof data.roots === "object") {
+      Object.keys(data.roots).forEach(function (k) { walkNode(data.roots[k], "", out); });
+    }
+    if (data && Array.isArray(data.children)) walkNode({ children: data.children }, "", out);
+    if (Array.isArray(data)) data.forEach(function (n) { walkNode(n, "", out); });
+    return out;
+  }
+
+  /* liste simple : une URL par ligne */
+  t.split(/\r?\n/).forEach(function (line) {
+    var m = line.match(/https?:\/\/[^\s"'<>]+/);
+    if (m) out.push({ name: line.replace(m[0], "").trim() || m[0], url: m[0], folder: "" });
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/*  5. Application                                                     */
+/* ------------------------------------------------------------------ */
+var state = { items: [], query: "", filter: "videos" };
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function loadItems() {
+  try {
+    var raw = localStorage.getItem(STORE_ITEMS);
+    if (!raw) return;
+    var arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      state.items = arr.filter(function (it) { return it && it.url; });
+    }
+  } catch (e) { /* rien */ }
+}
+
+function saveItems() {
+  try { localStorage.setItem(STORE_ITEMS, JSON.stringify(state.items)); } catch (e) { /* quota */ }
+}
+
+function visibleItems() {
+  var q = state.query.trim().toLowerCase();
+  return state.items.filter(function (it) {
+    var info = videoInfo(it.url);
+    if (state.filter === "videos" && !info) return false;
+    if (state.filter === "youtube" && (!info || info.provider !== "YouTube")) return false;
+    if (!q) return true;
+    return (it.name + " " + it.url + " " + (it.folder || "")).toLowerCase().indexOf(q) !== -1;
+  });
+}
+
+function cardHtml(item) {
+  var info = videoInfo(item.url);
+  var host = hostOf(item.url);
+  var media, badge;
+
+  if (info && info.thumb) {
+    media = '<img src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">';
+  } else if (info && info.direct) {
+    media = '<video src="' + esc(item.url) + '" preload="metadata" muted playsinline></video>';
+  } else {
+    media = '<span class="ph">' + esc((info ? info.provider : host || "?").slice(0, 2).toUpperCase()) + "</span>";
+  }
+
+  badge = info && info.provider ? info.provider : (host || "lien");
+
+  return '<button class="card" type="button" data-url="' + esc(item.url) + '" data-name="' + esc(item.name) + '">' +
+      '<span class="thumb">' + media +
+        '<span class="play">▶</span>' +
+        '<span class="badge">' + esc(badge) + "</span>" +
+      "</span>" +
+      '<span class="meta">' +
+        '<span class="name">' + esc(item.name) + "</span>" +
+        (item.folder ? '<span class="folder">' + esc(item.folder) + "</span>" : "") +
+      "</span>" +
+    "</button>";
+}
+
+function render() {
+  var grid = document.getElementById("grid");
+  var empty = document.getElementById("empty");
+  var count = document.getElementById("count");
+  if (!grid) return;
+
+  var items = visibleItems();
+  var total = state.items.length;
+  var videos = state.items.filter(function (it) { return !!videoInfo(it.url); }).length;
+
+  grid.innerHTML = items.map(cardHtml).join("");
+  empty.hidden = items.length > 0;
+  empty.textContent = total === 0
+    ? "Aucun favori pour le moment. Importe le fichier de favoris de Edge pour commencer."
+    : "Rien ne correspond à ce filtre.";
+
+  count.textContent = total === 0
+    ? ""
+    : items.length + " affiché" + (items.length > 1 ? "s" : "") + " · " + videos + " vidéo" + (videos > 1 ? "s" : "") + " sur " + total + " favori" + (total > 1 ? "s" : "");
+}
+
+function setHint(text) {
+  var hint = document.getElementById("importHint");
+  if (hint) hint.textContent = text;
+}
+
+function importText(text) {
+  var parsed = parseBookmarksText(text);
+  if (!parsed.length) {
+    setHint("Aucun favori trouvé dans ce contenu.");
+    return;
+  }
+  var seen = {};
+  state.items.forEach(function (it) { seen[it.url] = 1; });
+
+  var added = 0;
+  parsed.forEach(function (it) {
+    if (seen[it.url]) return;
+    seen[it.url] = 1;
+    state.items.push(it);
+    added++;
+  });
+
+  saveItems();
+  render();
+  setHint(added + " favori(s) ajouté(s) sur " + parsed.length + " lu(s). Total : " + state.items.length + ".");
+}
+
+function openPreview(url, name) {
+  var info = videoInfo(url);
+  var modal = document.getElementById("player");
+  if (!modal) return;
+
+  if (info && info.embed) {
+    document.getElementById("playerFrame").src = info.embed;
+    document.getElementById("playerTitle").textContent = name || "";
+    document.getElementById("playerOpen").href = url;
+    modal.hidden = false;
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+}
+
+function closePreview() {
+  var modal = document.getElementById("player");
+  if (!modal) return;
+  modal.hidden = true;
+  var frame = document.getElementById("playerFrame");
+  if (frame) frame.src = "";
+}
+
+var SHELL = [
+'<header class="top">',
+'  <div class="brand">',
+'    <span class="logo">▶</span>',
+'    <div><h1>VidFavs</h1><p>Aperçus de mes favoris vidéo</p></div>',
+'  </div>',
+'  <span class="ver" id="verBadge">v1.0.0</span>',
+'</header>',
+'<main class="wrap">',
+'  <section class="import">',
+'    <label class="drop" for="file">',
+'      <span class="drop-t">Importer mes favoris Edge</span>',
+'      <span class="drop-s">Fichier « Bookmarks » ou « favorites.html »</span>',
+'    </label>',
+'    <input id="file" type="file" accept=".json,.html,.htm,application/json,text/html,application/octet-stream" hidden>',
+'    <details class="paste">',
+'      <summary>Coller le contenu ou des liens</summary>',
+'      <textarea id="pasteArea" rows="5" placeholder="Colle le JSON des favoris, ou une liste d’URL (une par ligne)…"></textarea>',
+'      <button id="btnPaste" type="button" class="btn primary">Ajouter</button>',
+'    </details>',
+'    <p class="hint" id="importHint">Sur ordinateur : Edge → Favoris → menu ⋯ → Exporter les favoris. Copie le fichier obtenu dans ton téléphone, puis importe-le ici.</p>',
+'  </section>',
+'  <section class="tools" id="tools" hidden>',
+'    <input id="search" type="search" placeholder="Rechercher un titre, un site, un dossier…" autocomplete="off">',
+'    <div class="chips" id="chips">',
+'      <button class="chip is-on" data-filter="videos" type="button">Vidéos</button>',
+'      <button class="chip" data-filter="youtube" type="button">YouTube</button>',
+'      <button class="chip" data-filter="all" type="button">Tout</button>',
+'    </div>',
+'  </section>',
+'  <p class="count" id="count"></p>',
+'  <div class="grid" id="grid"></div>',
+'  <p class="empty" id="empty" hidden></p>',
+'  <div class="foot"><button id="btnClear" type="button" class="link">Effacer la liste</button></div>',
+'</main>',
+'<div class="ota" id="otaBanner" hidden role="status" aria-live="polite">',
+'  <div class="ota-text">',
+'    <strong>Nouvelle version <span id="otaVersion">?</span> disponible</strong>',
+'    <span class="ota-sub">Mise à jour depuis GitHub</span>',
+'  </div>',
+'  <div class="ota-btns">',
+'    <button id="otaLater" type="button" class="btn ghost">Plus tard</button>',
+'    <button id="otaInstall" type="button" class="btn primary">Installer</button>',
+'  </div>',
+'</div>',
+'<div class="player" id="player" hidden>',
+'  <div class="player-card">',
+'    <div class="player-head">',
+'      <span id="playerTitle"></span>',
+'      <button id="playerClose" type="button" class="icon" aria-label="Fermer">✕</button>',
+'    </div>',
+'    <div class="player-box">',
+'      <iframe id="playerFrame" title="Aperçu" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>',
+'    </div>',
+'    <a id="playerOpen" class="btn ghost wide" target="_blank" rel="noopener">Ouvrir dans un nouvel onglet</a>',
+'  </div>',
+'</div>'
+].join("\n");
+
+function startApp() {
+  if (!document.body) return;
+  document.body.innerHTML = SHELL;
+
+  var verBadge = document.getElementById("verBadge");
+  if (verBadge) verBadge.textContent = APP_VERSION;
+
+  loadItems();
+  render();
+  syncTools();
+  bindEvents();
+
+  checkForUpdates();
+  otaTimer = setInterval(checkForUpdates, POLL_MS);
+}
+
+function syncTools() {
+  var tools = document.getElementById("tools");
+  if (tools) tools.hidden = state.items.length === 0;
+}
+
+function bindEvents() {
+  var file = document.getElementById("file");
+  if (file) {
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () { importText(String(reader.result || "")); syncTools(); };
+      reader.onerror = function () { setHint("Lecture du fichier impossible."); };
+      reader.readAsText(f);
+      file.value = "";
+    });
+  }
+
+  var btnPaste = document.getElementById("btnPaste");
+  if (btnPaste) {
+    btnPaste.addEventListener("click", function () {
+      var area = document.getElementById("pasteArea");
+      importText(area ? area.value : "");
+      if (area) area.value = "";
+      syncTools();
+    });
+  }
+
+  var search = document.getElementById("search");
+  if (search) {
+    search.addEventListener("input", function () {
+      state.query = search.value;
+      render();
+    });
+  }
+
+  var chips = document.getElementById("chips");
+  if (chips) {
+    chips.addEventListener("click", function (ev) {
+      var chip = ev.target.closest(".chip");
+      if (!chip) return;
+      state.filter = chip.getAttribute("data-filter") || "videos";
+      Array.prototype.forEach.call(chips.querySelectorAll(".chip"), function (c) {
+        c.classList.toggle("is-on", c === chip);
+      });
+      render();
+    });
+  }
+
+  var grid = document.getElementById("grid");
+  if (grid) {
+    grid.addEventListener("click", function (ev) {
+      var card = ev.target.closest(".card");
+      if (!card) return;
+      openPreview(card.getAttribute("data-url"), card.getAttribute("data-name"));
+    });
+    grid.addEventListener("error", function (ev) {
+      var el = ev.target;
+      if (el && el.tagName === "IMG") {
+        el.removeAttribute("src");
+        el.style.display = "none";
+      }
+    }, true);
+  }
+
+  var closeBtn = document.getElementById("playerClose");
+  if (closeBtn) closeBtn.addEventListener("click", closePreview);
+
+  var player = document.getElementById("player");
+  if (player) {
+    player.addEventListener("click", function (ev) {
+      if (ev.target === player) closePreview();
+    });
+  }
+
+  var clear = document.getElementById("btnClear");
+  if (clear) {
+    clear.addEventListener("click", function () {
+      if (!state.items.length) return;
+      if (!window.confirm("Effacer les " + state.items.length + " favoris enregistrés dans l’app ?")) return;
+      state.items = [];
+      saveItems();
+      render();
+      syncTools();
+      setHint("Liste effacée. Tu peux réimporter tes favoris Edge.");
+    });
+  }
+
+  var install = document.getElementById("otaInstall");
+  if (install) install.addEventListener("click", installUpdate);
+
+  var later = document.getElementById("otaLater");
+  if (later) later.addEventListener("click", dismissUpdate);
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") closePreview();
+  });
+
+  window.addEventListener("beforeunload", function () {
+    if (otaTimer) clearInterval(otaTimer);
+  });
+}
+</script>
+</head>
+<body></body>
+</html>
