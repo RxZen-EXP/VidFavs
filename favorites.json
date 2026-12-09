@@ -1,0 +1,5 @@
+{
+  "updated": "2026-12-09T10:45:00Z",
+  "note": "Liste lue automatiquement par VidFavs toutes les 60 s. Remplis 'items' avec tes favoris : {\"name\": \"titre\", \"url\": \"https://…\", \"folder\": \"dossier\"}. Un export Edge complet (fichier Bookmarks) fonctionne aussi tel quel.",
+  "items": []
+}

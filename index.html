@@ -163,6 +163,25 @@ p{margin:0}
   background:#141d31;border:1px solid var(--line);color:#cfd9ee;cursor:pointer;font-size:15px
 }
 
+/* ---------- sync bar ---------- */
+.syncbar{
+  display:flex;align-items:center;gap:8px;
+  margin:0 0 12px;padding:8px 12px;border-radius:12px;
+  background:#0d1424;border:1px solid var(--line);
+  font-size:12px;color:var(--mut)
+}
+.syncbar .dot{width:8px;height:8px;border-radius:50%;background:#3d4a66;flex:0 0 auto}
+.syncbar.ok .dot{background:#2ecc71;box-shadow:0 0 0 3px rgba(46,204,113,.16)}
+.syncbar.off .dot{background:#ff9f43;box-shadow:0 0 0 3px rgba(255,159,67,.16)}
+.syncbar.busy .dot{background:var(--acc2);animation:pulseDot 1s infinite}
+@keyframes pulseDot{50%{opacity:.3}}
+#syncText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{
+  flex:0 0 auto;min-height:34px;padding:0 11px;border-radius:9px;cursor:pointer;
+  background:#16203a;border:1px solid var(--line);color:#c8d4ea;
+  font:600 11.5px/1 system-ui,sans-serif
+}
+
 /* ---------- OTA banner ---------- */
 .ota{
   position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));
@@ -212,12 +231,14 @@ p{margin:0}
    GITHUB_RAW_URL: URL brute du fichier sur GitHub. L'app compare sa
                    version avec celle du dépôt et propose la mise à jour.
    ===================================================================== */
-const APP_VERSION    = "v1.0.1";
+const APP_VERSION    = "v1.0.2";
 const GITHUB_RAW_URL = "https://raw.githubusercontent.com/RxZen-EXP/VidFavs/main/index.html";
+const GITHUB_FAVORITES_URL = "https://raw.githubusercontent.com/RxZen-EXP/VidFavs/main/favorites.json";
 
 const STORE_ITEMS = "vidfavs_items";      // tes favoris importés
 const STORE_CACHE = "cached_app_html";    // prochaine version téléchargée
-const POLL_MS     = 5000;                 // vérification toutes les 5 s
+const POLL_MS     = 5000;                 // vérification des mises à jour toutes les 5 s
+const SYNC_MS     = 60000;                // relecture de favorites.json toutes les 60 s
 
 /* ------------------------------------------------------------------ */
 /*  Outils de version                                                  */
@@ -337,6 +358,7 @@ function installUpdate() {
   }
 
   if (otaTimer) { clearInterval(otaTimer); otaTimer = null; }
+  if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
 
   setTimeout(function () {
     try {
@@ -620,8 +642,13 @@ var SHELL = [
 '      <textarea id="pasteArea" rows="5" placeholder="Colle le JSON des favoris, ou une liste d’URL (une par ligne)…"></textarea>',
 '      <button id="btnPaste" type="button" class="btn primary">Ajouter</button>',
 '    </details>',
-'    <p class="hint" id="importHint">Sur ordinateur : Edge → Favoris → menu ⋯ → Exporter les favoris. Copie le fichier obtenu dans ton téléphone, puis importe-le ici.</p>',
+'    <p class="hint" id="importHint">Sur ordinateur : Edge → Favoris → menu ⋯ → Exporter les favoris. Copie le fichier obtenu dans ton téléphone, puis importe-le ici. La liste se met aussi à jour seule depuis favorites.json du dépôt.</p>',
 '  </section>',
+'  <div class="syncbar busy" id="syncBar">',
+'    <span class="dot"></span>',
+'    <span id="syncText">Synchronisation…</span>',
+'    <button id="btnSync" class="mini" type="button">Actualiser</button>',
+'  </div>',
 '  <section class="tools" id="tools" hidden>',
 '    <input id="search" type="search" placeholder="Rechercher un titre, un site, un dossier…" autocomplete="off">',
 '    <div class="chips" id="chips">',
@@ -659,6 +686,117 @@ var SHELL = [
 '</div>'
 ].join("\n");
 
+/* ------------------------------------------------------------------ */
+/*  6. Synchronisation automatique de la liste (favorites.json)        */
+/* ------------------------------------------------------------------ */
+var syncTimer = null;
+var syncing = false;
+var lastSync = 0;
+
+function timeLabel(ts) {
+  try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+  catch (e) { return ""; }
+}
+
+function setSyncStatus(kind, text) {
+  var bar = document.getElementById("syncBar");
+  var label = document.getElementById("syncText");
+  if (!bar || !label) return;
+  bar.className = "syncbar " + (kind || "");
+  if (text) { label.textContent = text; return; }
+  if (kind === "ok") {
+    var n = state.items.length;
+    label.textContent = "Liste à jour · " + n + " favori" + (n > 1 ? "s" : "") + " · " + timeLabel(lastSync);
+  } else if (kind === "off") {
+    label.textContent = lastSync
+      ? "Hors ligne · dernière synchro " + timeLabel(lastSync)
+      : "Hors ligne · liste locale uniquement";
+  } else {
+    label.textContent = "Synchronisation…";
+  }
+}
+
+function normalizeFavorite(n) {
+  if (typeof n === "string") {
+    var url = n.trim();
+    if (!/^https?:/i.test(url)) return null;
+    return { name: hostOf(url) || url, url: url, folder: "" };
+  }
+  if (!n || typeof n !== "object") return null;
+  var link = n.url || n.href || n.uri || "";
+  if (!link || !/^https?:/i.test(link)) return null;
+  return { name: n.name || n.title || link, url: link, folder: n.folder || n.group || "" };
+}
+
+function remoteList(text) {
+  var data = JSON.parse(text);
+  var raw = null;
+
+  if (Array.isArray(data)) raw = data;
+  else if (data && Array.isArray(data.items)) raw = data.items;
+  else if (data && data.roots && typeof data.roots === "object") {
+    return parseBookmarksText(text);   /* export Edge complet */
+  }
+  if (!raw) throw new Error("format");
+
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var it = normalizeFavorite(raw[i]);
+    if (it) out.push(it);
+  }
+  return out;
+}
+
+function applyRemote(list) {
+  var seen = {}, merged = [];
+
+  list.forEach(function (it) {
+    if (seen[it.url]) return;
+    seen[it.url] = 1;
+    merged.push({ name: it.name, url: it.url, folder: it.folder || "", src: "gh" });
+  });
+  /* les liens ajoutés à la main dans l'app restent */
+  state.items.forEach(function (it) {
+    if (!it || !it.url || seen[it.url]) return;
+    seen[it.url] = 1;
+    merged.push(it);
+  });
+
+  var before = JSON.stringify(state.items);
+  state.items = merged;
+  if (before !== JSON.stringify(merged)) {
+    saveItems();
+    render();
+  }
+  syncTools();
+}
+
+function syncFavorites(manual) {
+  if (syncing) return;
+  syncing = true;
+  setSyncStatus("busy", manual ? "Synchronisation…" : "");
+
+  var url = GITHUB_FAVORITES_URL +
+    (GITHUB_FAVORITES_URL.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+
+  fetch(url, { cache: "no-store" })
+    .then(function (res) {
+      if (!res.ok) throw new Error("http " + res.status);
+      return res.text();
+    })
+    .then(function (text) {
+      if (!text || !text.trim()) throw new Error("vide");
+      var list = remoteList(text);
+      applyRemote(list);
+      lastSync = Date.now();
+      setSyncStatus("ok");
+    })
+    .catch(function () {
+      setSyncStatus("off");
+    })
+    .then(function () { syncing = false; });
+}
+
 function startApp() {
   if (document.documentElement.getAttribute("data-booted") === "1") return;
   // Après document.write, <body> n'existe pas encore : on réessaie.
@@ -677,6 +815,12 @@ function startApp() {
 
   checkForUpdates();
   otaTimer = setInterval(checkForUpdates, POLL_MS);
+
+  syncFavorites();
+  syncTimer = setInterval(syncFavorites, SYNC_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { syncFavorites(); checkForUpdates(); }
+  });
 }
 
 function syncTools() {
@@ -767,6 +911,9 @@ function bindEvents() {
       setHint("Liste effacée. Tu peux réimporter tes favoris Edge.");
     });
   }
+
+  var btnSync = document.getElementById("btnSync");
+  if (btnSync) btnSync.addEventListener("click", function () { syncFavorites(true); });
 
   var install = document.getElementById("otaInstall");
   if (install) install.addEventListener("click", installUpdate);
