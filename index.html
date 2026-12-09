@@ -203,6 +203,7 @@ p{margin:0}
 </style>
 
 <script>
+(function () {
 "use strict";
 /* =====================================================================
    VidFavs — une seule page HTML, faite pour Android.
@@ -211,7 +212,7 @@ p{margin:0}
    GITHUB_RAW_URL: URL brute du fichier sur GitHub. L'app compare sa
                    version avec celle du dépôt et propose la mise à jour.
    ===================================================================== */
-const APP_VERSION    = "v1.0.0";
+const APP_VERSION    = "v1.0.1";
 const GITHUB_RAW_URL = "https://raw.githubusercontent.com/RxZen-EXP/VidFavs/main/index.html";
 
 const STORE_ITEMS = "vidfavs_items";      // tes favoris importés
@@ -260,11 +261,10 @@ function extractVersion(html) {
   } catch (e) { /* stockage bloqué ou écriture refusée : on continue */ }
 
   if (!replaced) {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", startApp, { once: true });
-    } else {
-      startApp();
-    }
+    document.addEventListener("DOMContentLoaded", startApp, { once: true });
+    // Le document peut déjà être chargé (écriture via document.write) :
+    // dans ce cas DOMContentLoaded ne viendra plus, on démarre tout de suite.
+    if (document.readyState !== "loading") startApp();
   }
 })();
 
@@ -335,6 +335,8 @@ function installUpdate() {
     otaBusy = false;
     return;
   }
+
+  if (otaTimer) { clearInterval(otaTimer); otaTimer = null; }
 
   setTimeout(function () {
     try {
@@ -604,7 +606,7 @@ var SHELL = [
 '    <span class="logo">▶</span>',
 '    <div><h1>VidFavs</h1><p>Aperçus de mes favoris vidéo</p></div>',
 '  </div>',
-'  <span class="ver" id="verBadge">v1.0.0</span>',
+'  <span class="ver" id="verBadge"></span>',
 '</header>',
 '<main class="wrap">',
 '  <section class="import">',
@@ -658,7 +660,11 @@ var SHELL = [
 ].join("\n");
 
 function startApp() {
-  if (!document.body) return;
+  if (document.documentElement.getAttribute("data-booted") === "1") return;
+  // Après document.write, <body> n'existe pas encore : on réessaie.
+  if (!document.body) { setTimeout(startApp, 25); return; }
+  document.documentElement.setAttribute("data-booted", "1");
+
   document.body.innerHTML = SHELL;
 
   var verBadge = document.getElementById("verBadge");
@@ -776,6 +782,7 @@ function bindEvents() {
     if (otaTimer) clearInterval(otaTimer);
   });
 }
+}());
 </script>
 </head>
 <body></body>
